@@ -12,6 +12,11 @@ test('app boots and hydrates from the API', async ({ page }) => {
 
   // 4 mock apps, no "add app" tile and no "apps" header on the grid
   await expect(page.locator('.app-grid fs-app-tile')).toHaveCount(4);
+  // Tiles sort by display name regardless of the API's order (the mock returns
+  // Vaultwarden second); this is the stable-order mitigation.
+  await expect(page.locator('.app-grid .app-tile__name')).toHaveText([
+    /File Browser/, /Immich/, /Mealie/, /Vaultwarden/,
+  ]);
   await expect(page.locator('.app-tile--add')).toHaveCount(0);
   await expect(page.locator('.home-status')).toHaveCount(0);
 
