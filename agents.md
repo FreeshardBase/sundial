@@ -123,6 +123,15 @@ Vanilla HTML/CSS/JS, native ES modules, light-DOM custom elements + CSS `@scope`
 
 ## Commands
 
+- First mechanical step when starting any work here: `just get-openapi && just
+  gen-client` (needs a `freeshard` clone checked out on its current `main`,
+  override location with `--set SOURCE_DIR`). `js/api/openapi.json` is a
+  one-time offline dump, not live-synced, so it drifts from `freeshard` main
+  the moment that repo moves — `.github/workflows/openapi-drift.yml` catches
+  it on every PR, but by then the regen is competing for review attention with
+  whatever the PR is actually about. Running it before touching anything else
+  means drift-check is never a surprise and the regeneration, if any, lands as
+  its own clean diff rather than tangled into unrelated work.
 - `just serve` — static server on :8021 (dev, proxies /core to a live shard).
 - `npm test` — unit + e2e + no-build smoke (see Testing).
 - `python3 tools/check_i18n.py` — i18n key consistency (t() calls vs catalogs).
