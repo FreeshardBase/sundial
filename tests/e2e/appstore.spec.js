@@ -32,7 +32,7 @@ test('installed and available sections render, featured first', async ({ page })
   const installed = sections.nth(0).locator('.store-card');
   await expect(installed).toHaveCount(4);
   // Installed apps sort by display name, independent of the API's order (the
-  // mock returns Vaultwarden second); this is the stable-order mitigation.
+  // mock returns Vaultwarden second, but it sorts last).
   await expect(installed.locator('.store-card__name')).toHaveText([
     /File Browser/, /Immich/, /Mealie/, /Vaultwarden/,
   ]);
