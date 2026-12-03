@@ -136,9 +136,10 @@ Vanilla HTML/CSS/JS, native ES modules, light-DOM custom elements + CSS `@scope`
 
 Views (all must exist in Sundial; branch-switching in Apps deliberately DROPPED):
 
-- **Home** — app-icon grid (installed apps, status dot, busy spinner, min-vm-size block +
-  popover w/ upgrade link, opens `https://{app}.{host}`); usage-prompt modal on first visit
-  (tour `usage prompt`); title `Shard [xxxxxx] - Home`.
+- **Home** — app-icon grid (installed apps sorted by display name via
+  `sortAppsForDisplay` since the apps API gives no stable order, sundial#40; status dot,
+  busy spinner, min-vm-size block + popover w/ upgrade link, opens `https://{app}.{host}`);
+  usage-prompt modal on first visit (tour `usage prompt`); title `Shard [xxxxxx] - Home`.
 - **Welcome** (public, no auth) — avatar (initials fallback), name, markdown
   description (no email: the owner's address is not public, freeshard#220), shard-id badge, Pair (anon) / Edit (authed) button, freeshard.net link.
 - **Pair** — pairing-code form (autofocus, mono), device object auto-built from UA
@@ -162,7 +163,8 @@ Views (all must exist in Sundial; branch-switching in Apps deliberately DROPPED)
   display names via `appDisplayName`, falling back to `app_name`.
 - **Apps** (store) — installed + available sections; store metadata from Azure blob
   `https://storageaccountportab0da.blob.core.windows.net/app-store/master/all_apps/store_metadata.json`
-  (branch fixed to `master` in Sundial; NO branch switching); featured-first sort;
+  (branch fixed to `master` in Sundial; NO branch switching); installed apps sorted by
+  display name (`sortAppsForDisplay`, same as Home), available apps featured-first sort;
   update detection (installed `meta.app_version` != store `app_version`), update-all;
   version gate: not-yet-installed apps whose `minimum_freeshard_version` exceeds the shard's
   own running version (read from `GET /core/public/meta/version`, plain fetch — NOT the
