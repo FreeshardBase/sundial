@@ -3,7 +3,7 @@
  "info": {
   "title": "Shard Core",
   "description": "Core software stack that manages all aspects of a Shard",
-  "version": "0.45.0"
+  "version": "0.47.0"
  },
  "paths": {
   "/internal/app_error/{status}": {
@@ -4456,7 +4456,7 @@
      "email_enabled"
     ],
     "title": "OutputSettings",
-    "description": "The subset of shard configuration a client is allowed to see.\n\nAn explicit allowlist, deliberately not a projection of Settings. That\nobject carries the database password, the controller base URL and the\nmanagement API URL; a model_dump() with an exclude list would fail open,\npublishing any field added elsewhere in the config. Naming the fields here\nfails closed instead."
+    "description": "The subset of shard configuration a client is allowed to see.\n\nAn explicit allowlist, deliberately not a projection of Settings. That\nobject carries the database password and the controller base URL; a\nmodel_dump() with an exclude list would fail open, publishing any field\nadded elsewhere in the config. Naming the fields here fails closed instead."
    },
    "OutputUser": {
     "properties": {
