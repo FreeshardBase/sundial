@@ -6,7 +6,7 @@ import { refreshApps } from '../actions.js';
 import { diskGaugeReading, formatRelative, formatAbsolute } from '../util.js';
 import { href } from '../router.js';
 import { t, fmtNumber } from '../i18n.js';
-import '../components/app-tile.js';
+import { sortAppsForDisplay } from '../components/app-tile.js';
 import '../components/resource-monitor.js';
 import '../components/gauge.js';
 
@@ -18,7 +18,7 @@ class ViewHome extends FsElement {
 
   render() {
     document.title = t('title.home', { id: shortShardId() });
-    const apps = store.state.apps;
+    const apps = sortAppsForDisplay(store.state.apps);
     this.innerHTML = `
       <div class="home-layout">
         <section class="home-apps">

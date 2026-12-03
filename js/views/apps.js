@@ -10,7 +10,7 @@ import { icon } from '../components/icons.js';
 import { openModal } from '../components/modal.js';
 import { toastError, errorMessage } from '../components/toast.js';
 import { fetchStoreApps, fetchShardVersion, minimumFreeshardVersionCompatible, storeIconUrl, storeInfo } from '../appstore.js';
-import { BUSY_STATUSES, VM_SIZES, appDisplayName, attachIconFallback, canBeStarted, openApp } from '../components/app-tile.js';
+import { BUSY_STATUSES, VM_SIZES, appDisplayName, attachIconFallback, canBeStarted, openApp, sortAppsForDisplay } from '../components/app-tile.js';
 import { href } from '../router.js';
 import { t } from '../i18n.js';
 
@@ -68,7 +68,7 @@ class ViewApps extends FsElement {
   }
 
   installedApps() {
-    return store.state.apps.map((app) => {
+    return sortAppsForDisplay(store.state.apps).map((app) => {
       const storeApp = this.#storeApps.find((s) => s.name === app.name);
       return {
         ...app,

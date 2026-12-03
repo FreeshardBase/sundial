@@ -20,6 +20,14 @@ export function appDisplayName(app) {
   return app.meta?.pretty_name || app.pretty_name || app.name;
 }
 
+// Returns a new array sorted by display name. The apps API gives no ordering
+// guarantee, so callers rendering installed apps sort here for a stable order.
+// Ties on display name break on the unique app name to keep the order total.
+export function sortAppsForDisplay(apps) {
+  return [...apps].sort((a, b) =>
+    appDisplayName(a).localeCompare(appDisplayName(b)) || a.name.localeCompare(b.name));
+}
+
 export function canBeStarted(app) {
   const profile = store.state.profile;
   if (!profile || !app.meta?.minimum_vm_size) return true;
