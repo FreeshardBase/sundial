@@ -193,6 +193,7 @@ export async function call(method, path, { query, json, form } = {}) {
  * @property {string=} status
  * @property {string|null=} status_message
  * @property {string|null=} last_access
+ * @property {string|null=} installed_at
  * @property {AppMeta|null} meta
  */
 
