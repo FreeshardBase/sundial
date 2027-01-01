@@ -127,3 +127,55 @@ test('store outage degrades gracefully', async ({ page }) => {
   await expect(page.locator('view-apps section').nth(0).locator('.store-card')).toHaveCount(4);
   await expect(page.locator('.alert--warn')).toContainText(/store/i);
 });
+
+const UPDATE_ELIGIBILITY_STORE = {
+  apps: [
+    { name: 'filebrowser', app_version: '2.33.0', icon: 'icon.svg',
+      store_info: { description_short: 'Browse and manage your files', is_featured: true } },
+    { name: 'element', app_version: '1.1.0', icon: 'icon.svg',
+      store_info: { description_short: 'Chat client' } },
+    { name: 'navidrome', app_version: '0.53.0', icon: 'icon.svg',
+      store_info: { description_short: 'Your music, streamed' } },
+  ],
+};
+
+function updateEligibilityApps() {
+  return [
+    { name: 'filebrowser', status: 'running', installation_reason: 'config',
+      meta: { pretty_name: 'File Browser', app_version: '2.33.0', minimum_vm_size: 'xs',
+              store_info: { description_short: 'Browse and manage your files', is_featured: true } } },
+    { name: 'element', status: 'paused', installation_reason: 'store',
+      meta: { pretty_name: 'Element', app_version: '1.0.0', minimum_vm_size: 'xs',
+              store_info: { description_short: 'Chat client' } } },
+    { name: 'navidrome', status: 'reinstalling', installation_reason: 'store',
+      meta: { pretty_name: 'Navidrome', app_version: '0.52.0', minimum_vm_size: 'xs',
+              store_info: { description_short: 'Your music, streamed' } } },
+  ];
+}
+
+test('a paused app with a version mismatch is offered an update; a busy one is not', async ({ page }) => {
+  await page.route((url) => url.pathname === '/core/protected/apps', (route) =>
+    route.fulfill({ json: updateEligibilityApps() }));
+  await page.route('**/store_metadata.json*', (route) => route.fulfill({ json: UPDATE_ELIGIBILITY_STORE }));
+
+  await page.goto('/apps');
+  await expect(page.locator('.store-update-alert')).toContainText('one app with an update');
+  await expect(page.locator('[data-name="element"] .store-card__mark--update')).toBeVisible();
+  await expect(page.locator('[data-name="navidrome"] .store-card__mark--update')).toHaveCount(0);
+});
+
+test('update-all sweeps every eligible app, including a paused one', async ({ page }) => {
+  await page.route((url) => url.pathname === '/core/protected/apps', (route) =>
+    route.fulfill({ json: updateEligibilityApps() }));
+  await page.route('**/store_metadata.json*', (route) => route.fulfill({ json: UPDATE_ELIGIBILITY_STORE }));
+  const reinstalled = [];
+  await page.route((url) => /\/core\/protected\/apps\/[^/]+\/reinstall$/.test(url.pathname), (route) => {
+    reinstalled.push(route.request().url());
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto('/apps');
+  await page.locator('[data-act="update-all"]').click();
+  await expect.poll(() => reinstalled.length).toBe(1);
+  expect(reinstalled[0]).toContain('/apps/element/reinstall');
+});

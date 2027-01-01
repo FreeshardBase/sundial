@@ -70,11 +70,10 @@ class ViewApps extends FsElement {
   installedApps() {
     return store.state.apps.map((app) => {
       const storeApp = this.#storeApps.find((s) => s.name === app.name);
-      return {
-        ...app,
-        update_available: Boolean(storeApp && app.meta && app.meta.app_version !== storeApp.app_version),
-        store_info: storeApp?.store_info,
-      };
+      const update_available = Boolean(storeApp && app.meta
+        && app.meta.app_version !== storeApp.app_version
+        && !BUSY_STATUSES.includes(app.status));
+      return { ...app, update_available, store_info: storeApp?.store_info };
     });
   }
 
@@ -95,8 +94,7 @@ class ViewApps extends FsElement {
   }
 
   appsWithUpdates() {
-    return this.installedApps().filter(
-      (app) => app.update_available && ['stopped', 'running', 'down'].includes(app.status));
+    return this.installedApps().filter((app) => app.update_available);
   }
 
   render() {
@@ -141,8 +139,9 @@ class ViewApps extends FsElement {
     attachIconFallback(this, 'store-card__fallback');
     this.querySelector('[data-act="refresh"]').addEventListener('click', () => this.refresh({ refreshStore: true }));
     this.querySelector('[data-act="dev-tools"]').addEventListener('click', () => this.openCustomAppModal());
-    this.querySelector('[data-act="update-all"]')?.addEventListener('click', async () => {
-      await Promise.all(this.appsWithUpdates().map((app) => api.reinstallApp(app.name).catch((e) => e)));
+    this.querySelector('[data-act="update-all"]')?.addEventListener('click', () => {
+      // Result and any failure arrive via the apps_update/app_install_error WS push — no refetch here.
+      for (const app of this.appsWithUpdates()) api.reinstallApp(app.name).catch(() => {});
     });
     for (const card of this.querySelectorAll('.store-card')) {
       card.addEventListener('click', () => {
