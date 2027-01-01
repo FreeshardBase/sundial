@@ -67,14 +67,20 @@ class ViewApps extends FsElement {
     this.render();
   }
 
+  // The one place "can this app be updated" is decided — a version mismatch
+  // against the store catalog, and not already mid-install/reinstall/
+  // uninstall. Everything that offers an update (the card badge, the detail
+  // modal's Update button, appsWithUpdates()) reads this same field, so the
+  // eligible-status set can't drift between them. A paused app (idle-
+  // lifecycle pause tier) is not "busy" the way those transitional states
+  // are — it still has a perfectly reinstallable update.
   installedApps() {
     return store.state.apps.map((app) => {
       const storeApp = this.#storeApps.find((s) => s.name === app.name);
-      return {
-        ...app,
-        update_available: Boolean(storeApp && app.meta && app.meta.app_version !== storeApp.app_version),
-        store_info: storeApp?.store_info,
-      };
+      const update_available = Boolean(storeApp && app.meta
+        && app.meta.app_version !== storeApp.app_version
+        && !BUSY_STATUSES.includes(app.status));
+      return { ...app, update_available, store_info: storeApp?.store_info };
     });
   }
 
@@ -95,8 +101,7 @@ class ViewApps extends FsElement {
   }
 
   appsWithUpdates() {
-    return this.installedApps().filter(
-      (app) => app.update_available && ['stopped', 'running', 'down'].includes(app.status));
+    return this.installedApps().filter((app) => app.update_available);
   }
 
   render() {
@@ -141,8 +146,12 @@ class ViewApps extends FsElement {
     attachIconFallback(this, 'store-card__fallback');
     this.querySelector('[data-act="refresh"]').addEventListener('click', () => this.refresh({ refreshStore: true }));
     this.querySelector('[data-act="dev-tools"]').addEventListener('click', () => this.openCustomAppModal());
-    this.querySelector('[data-act="update-all"]')?.addEventListener('click', async () => {
-      await Promise.all(this.appsWithUpdates().map((app) => api.reinstallApp(app.name).catch((e) => e)));
+    this.querySelector('[data-act="update-all"]')?.addEventListener('click', () => {
+      // No manual refetch or error toast here: shard_core emits on_apps_update
+      // on every status change, so the apps_update / app_install_error WS
+      // messages (handled in ws.js / main.js) update the store and report
+      // failures on their own, same as the single-app Update button below.
+      for (const app of this.appsWithUpdates()) api.reinstallApp(app.name).catch(() => {});
     });
     for (const card of this.querySelectorAll('.store-card')) {
       card.addEventListener('click', () => {

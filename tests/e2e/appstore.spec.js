@@ -127,3 +127,68 @@ test('store outage degrades gracefully', async ({ page }) => {
   await expect(page.locator('view-apps section').nth(0).locator('.store-card')).toHaveCount(4);
   await expect(page.locator('.alert--warn')).toContainText(/store/i);
 });
+
+// update_available (installedApps()) is the single source of truth consumed
+// by the card badge, the detail modal's Update button, and appsWithUpdates()
+// — so its status eligibility can't drift between them. A paused app (idle-
+// lifecycle pause tier) is not "busy" the way an installing/reinstalling app
+// is, and still has a perfectly reinstallable update; a busy app must not be
+// offered one even with a version mismatch, since it's already mid-operation.
+const UPDATE_ELIGIBILITY_STORE = {
+  apps: [
+    { name: 'filebrowser', app_version: '2.33.0', icon: 'icon.svg',
+      store_info: { description_short: 'Browse and manage your files', is_featured: true } },
+    { name: 'element', app_version: '1.1.0', icon: 'icon.svg',
+      store_info: { description_short: 'Chat client' } },
+    { name: 'navidrome', app_version: '0.53.0', icon: 'icon.svg',
+      store_info: { description_short: 'Your music, streamed' } },
+  ],
+};
+
+function updateEligibilityApps() {
+  return [
+    { name: 'filebrowser', status: 'running', installation_reason: 'config',
+      meta: { pretty_name: 'File Browser', app_version: '2.33.0', minimum_vm_size: 'xs',
+              store_info: { description_short: 'Browse and manage your files', is_featured: true } } },
+    { name: 'element', status: 'paused', installation_reason: 'store',
+      meta: { pretty_name: 'Element', app_version: '1.0.0', minimum_vm_size: 'xs',
+              store_info: { description_short: 'Chat client' } } },
+    { name: 'navidrome', status: 'reinstalling', installation_reason: 'store',
+      meta: { pretty_name: 'Navidrome', app_version: '0.52.0', minimum_vm_size: 'xs',
+              store_info: { description_short: 'Your music, streamed' } } },
+  ];
+}
+
+test('a paused app with a version mismatch is offered an update; a busy one is not', async ({ page }) => {
+  await page.route((url) => url.pathname === '/core/protected/apps', (route) =>
+    route.fulfill({ json: updateEligibilityApps() }));
+  await page.route('**/store_metadata.json*', (route) => route.fulfill({ json: UPDATE_ELIGIBILITY_STORE }));
+
+  await page.goto('/apps');
+  // filebrowser is up to date; element (paused, version mismatch) is the
+  // only one offered; navidrome (reinstalling, version mismatch) is excluded
+  // because it's already mid-operation, not because it's ineligible to update.
+  await expect(page.locator('.store-update-alert')).toContainText('one app with an update');
+  await expect(page.locator('[data-name="element"] .store-card__mark--update')).toBeVisible();
+  await expect(page.locator('[data-name="navidrome"] .store-card__mark--update')).toHaveCount(0);
+});
+
+test('update-all sweeps every eligible app, including a paused one', async ({ page }) => {
+  await page.route((url) => url.pathname === '/core/protected/apps', (route) =>
+    route.fulfill({ json: updateEligibilityApps() }));
+  await page.route('**/store_metadata.json*', (route) => route.fulfill({ json: UPDATE_ELIGIBILITY_STORE }));
+  const reinstalled = [];
+  await page.route((url) => /\/core\/protected\/apps\/[^/]+\/reinstall$/.test(url.pathname), (route) => {
+    reinstalled.push(route.request().url());
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto('/apps');
+  await page.locator('[data-act="update-all"]').click();
+
+  // Only element is eligible (navidrome is mid-reinstall already); its
+  // resulting state change arrives later via the apps_update/app_install_error
+  // WS messages, not a manual refetch here.
+  await expect.poll(() => reinstalled.length).toBe(1);
+  expect(reinstalled[0]).toContain('/apps/element/reinstall');
+});
