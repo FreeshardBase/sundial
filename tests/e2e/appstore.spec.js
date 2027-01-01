@@ -128,12 +128,6 @@ test('store outage degrades gracefully', async ({ page }) => {
   await expect(page.locator('.alert--warn')).toContainText(/store/i);
 });
 
-// update_available (installedApps()) is the single source of truth consumed
-// by the card badge, the detail modal's Update button, and appsWithUpdates()
-// — so its status eligibility can't drift between them. A paused app (idle-
-// lifecycle pause tier) is not "busy" the way an installing/reinstalling app
-// is, and still has a perfectly reinstallable update; a busy app must not be
-// offered one even with a version mismatch, since it's already mid-operation.
 const UPDATE_ELIGIBILITY_STORE = {
   apps: [
     { name: 'filebrowser', app_version: '2.33.0', icon: 'icon.svg',
@@ -165,9 +159,6 @@ test('a paused app with a version mismatch is offered an update; a busy one is n
   await page.route('**/store_metadata.json*', (route) => route.fulfill({ json: UPDATE_ELIGIBILITY_STORE }));
 
   await page.goto('/apps');
-  // filebrowser is up to date; element (paused, version mismatch) is the
-  // only one offered; navidrome (reinstalling, version mismatch) is excluded
-  // because it's already mid-operation, not because it's ineligible to update.
   await expect(page.locator('.store-update-alert')).toContainText('one app with an update');
   await expect(page.locator('[data-name="element"] .store-card__mark--update')).toBeVisible();
   await expect(page.locator('[data-name="navidrome"] .store-card__mark--update')).toHaveCount(0);
@@ -185,10 +176,6 @@ test('update-all sweeps every eligible app, including a paused one', async ({ pa
 
   await page.goto('/apps');
   await page.locator('[data-act="update-all"]').click();
-
-  // Only element is eligible (navidrome is mid-reinstall already); its
-  // resulting state change arrives later via the apps_update/app_install_error
-  // WS messages, not a manual refetch here.
   await expect.poll(() => reinstalled.length).toBe(1);
   expect(reinstalled[0]).toContain('/apps/element/reinstall');
 });

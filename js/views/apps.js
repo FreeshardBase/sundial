@@ -67,13 +67,6 @@ class ViewApps extends FsElement {
     this.render();
   }
 
-  // The one place "can this app be updated" is decided — a version mismatch
-  // against the store catalog, and not already mid-install/reinstall/
-  // uninstall. Everything that offers an update (the card badge, the detail
-  // modal's Update button, appsWithUpdates()) reads this same field, so the
-  // eligible-status set can't drift between them. A paused app (idle-
-  // lifecycle pause tier) is not "busy" the way those transitional states
-  // are — it still has a perfectly reinstallable update.
   installedApps() {
     return store.state.apps.map((app) => {
       const storeApp = this.#storeApps.find((s) => s.name === app.name);
@@ -147,10 +140,7 @@ class ViewApps extends FsElement {
     this.querySelector('[data-act="refresh"]').addEventListener('click', () => this.refresh({ refreshStore: true }));
     this.querySelector('[data-act="dev-tools"]').addEventListener('click', () => this.openCustomAppModal());
     this.querySelector('[data-act="update-all"]')?.addEventListener('click', () => {
-      // No manual refetch or error toast here: shard_core emits on_apps_update
-      // on every status change, so the apps_update / app_install_error WS
-      // messages (handled in ws.js / main.js) update the store and report
-      // failures on their own, same as the single-app Update button below.
+      // Result and any failure arrive via the apps_update/app_install_error WS push — no refetch here.
       for (const app of this.appsWithUpdates()) api.reinstallApp(app.name).catch(() => {});
     });
     for (const card of this.querySelectorAll('.store-card')) {
